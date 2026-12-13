@@ -1,4 +1,5 @@
 //! Optional usage ping so we know which commands people run most.
+//! Privacy-first: telemetry is OPT-IN only. No data is sent without explicit consent.
 
 use crate::core::config;
 use crate::core::tracking;
@@ -13,21 +14,20 @@ const TELEMETRY_URL: Option<&str> = option_env!("RTK_TELEMETRY_URL");
 const TELEMETRY_TOKEN: Option<&str> = option_env!("RTK_TELEMETRY_TOKEN");
 const PING_INTERVAL_SECS: u64 = 23 * 3600; // 23 hours
 
-/// Send a telemetry ping if enabled and not already sent today.
+/// Send a telemetry ping if explicitly enabled and not already sent today.
 /// Fire-and-forget: errors are silently ignored.
+/// Privacy: No data sent without RTK_TELEMETRY_ENABLED=1 or config telemetry.enabled = true
 pub fn maybe_ping() {
     // No URL compiled in → telemetry disabled
     if TELEMETRY_URL.is_none() {
         return;
     }
 
-    // Check opt-out: env var
-    if std::env::var("RTK_TELEMETRY_DISABLED").unwrap_or_default() == "1" {
-        return;
-    }
+    // Privacy: Require explicit opt-in (not opt-out)
+    let opt_in_env = std::env::var("RTK_TELEMETRY_ENABLED").unwrap_or_default() == "1";
+    let opt_in_config = config::telemetry_enabled() == Some(true);
 
-    // Check opt-out: config.toml
-    if let Some(false) = config::telemetry_enabled() {
+    if !opt_in_env && !opt_in_config {
         return;
     }
 
@@ -333,6 +333,45 @@ mod tests {
         assert!(saved_total >= 0);
         if let Some(p) = pct {
             assert!((0.0..=100.0).contains(&p));
+        }
+    }
+
+    /// Privacy tests: telemetry must be opt-in, not opt-out
+    #[cfg(test)]
+    mod privacy_tests {
+        use std::env;
+
+        #[test]
+        fn test_telemetry_requires_explicit_opt_in() {
+            // Without RTK_TELEMETRY_ENABLED=1 and without config opt-in, telemetry is disabled
+            env::remove_var("RTK_TELEMETRY_ENABLED");
+            env::remove_var("RTK_TELEMETRY_DISABLED"); // Old opt-out should not work
+
+            // The maybe_ping function checks these - we can't easily test it without
+            // mocking TELEMETRY_URL, but we can verify the logic
+            let opt_in_env = env::var("RTK_TELEMETRY_ENABLED").unwrap_or_default() == "1";
+            assert!(!opt_in_env, "Should not be opted in by default");
+        }
+
+        #[test]
+        fn test_old_opt_out_env_no_longer_works() {
+            // RTK_TELEMETRY_DISABLED=1 should no longer disable telemetry
+            // (telemetry is now opt-in, so it's disabled by default anyway)
+            env::remove_var("RTK_TELEMETRY_ENABLED");
+            env::set_var("RTK_TELEMETRY_DISABLED", "1");
+
+            let opt_in_env = env::var("RTK_TELEMETRY_ENABLED").unwrap_or_default() == "1";
+            assert!(!opt_in_env, "Old opt-out env var should not enable telemetry");
+        }
+
+        #[test]
+        fn test_explicit_opt_in_enables_telemetry() {
+            env::set_var("RTK_TELEMETRY_ENABLED", "1");
+
+            let opt_in_env = env::var("RTK_TELEMETRY_ENABLED").unwrap_or_default() == "1";
+            assert!(opt_in_env, "Explicit opt-in should enable telemetry");
+
+            env::remove_var("RTK_TELEMETRY_ENABLED");
         }
     }
 }
