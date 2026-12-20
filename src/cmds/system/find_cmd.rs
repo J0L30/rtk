@@ -59,7 +59,7 @@ fn next_arg(args: &[String], i: &mut usize) -> Option<String> {
 /// Check if args contain native find flags (-name, -type, -maxdepth, etc.)
 fn has_native_find_flags(args: &[String]) -> bool {
     args.iter()
-        .any(|a| a == "-name" || a == "-type" || a == "-maxdepth" || a == "-iname")
+        .any(|a| a == "-name" || a == "--name" || a == "-type" || a == "--type" || a == "-maxdepth" || a == "--maxdepth" || a == "-iname" || a == "--iname")
 }
 
 /// Native find flags that RTK cannot handle correctly.
@@ -110,23 +110,23 @@ fn parse_native_find_args(args: &[String]) -> Result<FindArgs> {
 
     while i < args.len() {
         match args[i].as_str() {
-            "-name" => {
+            "-name" | "--name" => {
                 if let Some(val) = next_arg(args, &mut i) {
                     parsed.pattern = val;
                 }
             }
-            "-iname" => {
+            "-iname" | "--iname" => {
                 if let Some(val) = next_arg(args, &mut i) {
                     parsed.pattern = val;
                     parsed.case_insensitive = true;
                 }
             }
-            "-type" => {
+            "-type" | "--type" => {
                 if let Some(val) = next_arg(args, &mut i) {
                     parsed.file_type = val;
                 }
             }
-            "-maxdepth" => {
+            "-maxdepth" | "--maxdepth" => {
                 if let Some(val) = next_arg(args, &mut i) {
                     parsed.max_depth = Some(val.parse().context("invalid -maxdepth value")?);
                 }
