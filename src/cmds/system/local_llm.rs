@@ -1,11 +1,34 @@
 //! Summarizes source files using heuristic analysis — no external model needed.
 
 use anyhow::{Context, Result};
+use lazy_static::lazy_static;
 use regex::Regex;
 use std::fs;
 use std::path::Path;
 
 use crate::core::filter::Language;
+use crate::core::utils::validate_file_path;
+
+lazy_static! {
+    static ref IMPORTS_RUST: Regex = Regex::new(r"^use\s+([a-zA-Z_][a-zA-Z0-9_]*(?:::[a-zA-Z_][a-zA-Z0-9_]*)?)").unwrap();
+    static ref IMPORTS_PYTHON: Regex = Regex::new(r"^(?:from\s+(\S+)|import\s+(\S+))").unwrap();
+    static ref IMPORTS_JS_TS: Regex = Regex::new(r#"(?:import.*from\s+['"]([^'"]+)['"]|require\(['"]([^'"]+)['"]\))"#).unwrap();
+    static ref IMPORTS_GO: Regex = Regex::new(r#"^\s*"([^"]+)"$"#).unwrap();
+
+    static ref FUNCS_RUST: Regex = Regex::new(r"(?:pub\s+)?(?:async\s+)?fn\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap();
+    static ref FUNCS_PYTHON: Regex = Regex::new(r"def\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap();
+    static ref FUNCS_JS_TS: Regex = Regex::new(r"(?:async\s+)?function\s+([a-zA-Z_][a-zA-Z0-9_]*)|(?:const|let|var)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(?:async\s+)?\(").unwrap();
+    static ref FUNCS_GO: Regex = Regex::new(r"func\s+(?:\([^)]+\)\s+)?([a-zA-Z_][a-zA-Z0-9_]*)").unwrap();
+
+    static ref STRUCTS_RUST: Regex = Regex::new(r"(?:pub\s+)?(?:struct|enum)\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap();
+    static ref STRUCTS_PYTHON: Regex = Regex::new(r"class\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap();
+    static ref STRUCTS_TS: Regex = Regex::new(r"(?:interface|class|type)\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap();
+    static ref STRUCTS_GO: Regex = Regex::new(r"type\s+([a-zA-Z_][a-zA-Z0-9_]*)\s+struct").unwrap();
+    static ref STRUCTS_JAVA: Regex = Regex::new(r"(?:public\s+)?class\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap();
+
+    static ref TRAITS_RUST: Regex = Regex::new(r"(?:pub\s+)?trait\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap();
+    static ref TRAITS_TS: Regex = Regex::new(r"interface\s+([a-zA-Z_][a-zA-Z0-9_]*)").unwrap();
+}
 
 /// Heuristic-based code summarizer - no external model needed
 pub fn run(file: &Path, _model: &str, _force_download: bool, verbose: u8) -> Result<()> {
@@ -13,8 +36,11 @@ pub fn run(file: &Path, _model: &str, _force_download: bool, verbose: u8) -> Res
         eprintln!("Analyzing: {}", file.display());
     }
 
-    let content = fs::read_to_string(file)
-        .with_context(|| format!("Failed to read file: {}", file.display()))?;
+    // Security: validate that the file path does not escape the current directory
+    let canonical_file = validate_file_path(file)?;
+
+    let content = fs::read_to_string(&canonical_file)
+        .with_context(|| format!("Failed to read file: {}", canonical_file.display()))?;
 
     let lang = file
         .extension()
@@ -129,17 +155,13 @@ fn lang_display_name(lang: &Language) -> &'static str {
 }
 
 fn extract_imports(content: &str, lang: &Language) -> Vec<String> {
-    let pattern = match lang {
-        Language::Rust => r"^use\s+([a-zA-Z_][a-zA-Z0-9_]*(?:::[a-zA-Z_][a-zA-Z0-9_]*)?)",
-        Language::Python => r"^(?:from\s+(\S+)|import\s+(\S+))",
-        Language::JavaScript | Language::TypeScript => {
-            r#"(?:import.*from\s+['"]([^'"]+)['"]|require\(['"]([^'"]+)['"]\))"#
-        }
-        Language::Go => r#"^\s*"([^"]+)"$"#,
+    let re: &Regex = match lang {
+        Language::Rust => &IMPORTS_RUST,
+        Language::Python => &IMPORTS_PYTHON,
+        Language::JavaScript | Language::TypeScript => &IMPORTS_JS_TS,
+        Language::Go => &IMPORTS_GO,
         _ => return Vec::new(),
     };
-
-    let re = Regex::new(pattern).unwrap();
     let mut imports = Vec::new();
     let mut seen = std::collections::HashSet::new();
 
@@ -168,17 +190,13 @@ fn is_std_import(name: &str, lang: &Language) -> bool {
 }
 
 fn extract_functions(content: &str, lang: &Language) -> Vec<String> {
-    let pattern = match lang {
-        Language::Rust => r"(?:pub\s+)?(?:async\s+)?fn\s+([a-zA-Z_][a-zA-Z0-9_]*)",
-        Language::Python => r"def\s+([a-zA-Z_][a-zA-Z0-9_]*)",
-        Language::JavaScript | Language::TypeScript => {
-            r"(?:async\s+)?function\s+([a-zA-Z_][a-zA-Z0-9_]*)|(?:const|let|var)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*=\s*(?:async\s+)?\("
-        }
-        Language::Go => r"func\s+(?:\([^)]+\)\s+)?([a-zA-Z_][a-zA-Z0-9_]*)",
+    let re: &Regex = match lang {
+        Language::Rust => &FUNCS_RUST,
+        Language::Python => &FUNCS_PYTHON,
+        Language::JavaScript | Language::TypeScript => &FUNCS_JS_TS,
+        Language::Go => &FUNCS_GO,
         _ => return Vec::new(),
     };
-
-    let re = Regex::new(pattern).unwrap();
     let mut functions = Vec::new();
 
     for line in content.lines() {
@@ -196,16 +214,14 @@ fn extract_functions(content: &str, lang: &Language) -> Vec<String> {
 }
 
 fn extract_structs(content: &str, lang: &Language) -> Vec<String> {
-    let pattern = match lang {
-        Language::Rust => r"(?:pub\s+)?(?:struct|enum)\s+([a-zA-Z_][a-zA-Z0-9_]*)",
-        Language::Python => r"class\s+([a-zA-Z_][a-zA-Z0-9_]*)",
-        Language::TypeScript => r"(?:interface|class|type)\s+([a-zA-Z_][a-zA-Z0-9_]*)",
-        Language::Go => r"type\s+([a-zA-Z_][a-zA-Z0-9_]*)\s+struct",
-        Language::Java => r"(?:public\s+)?class\s+([a-zA-Z_][a-zA-Z0-9_]*)",
+    let re: &Regex = match lang {
+        Language::Rust => &STRUCTS_RUST,
+        Language::Python => &STRUCTS_PYTHON,
+        Language::TypeScript => &STRUCTS_TS,
+        Language::Go => &STRUCTS_GO,
+        Language::Java => &STRUCTS_JAVA,
         _ => return Vec::new(),
     };
-
-    let re = Regex::new(pattern).unwrap();
     re.captures_iter(content)
         .filter_map(|caps| caps.get(1).map(|m| m.as_str().to_string()))
         .take(10)
@@ -213,13 +229,11 @@ fn extract_structs(content: &str, lang: &Language) -> Vec<String> {
 }
 
 fn extract_traits(content: &str, lang: &Language) -> Vec<String> {
-    let pattern = match lang {
-        Language::Rust => r"(?:pub\s+)?trait\s+([a-zA-Z_][a-zA-Z0-9_]*)",
-        Language::TypeScript => r"interface\s+([a-zA-Z_][a-zA-Z0-9_]*)",
+    let re: &Regex = match lang {
+        Language::Rust => &TRAITS_RUST,
+        Language::TypeScript => &TRAITS_TS,
         _ => return Vec::new(),
     };
-
-    let re = Regex::new(pattern).unwrap();
     re.captures_iter(content)
         .filter_map(|caps| caps.get(1).map(|m| m.as_str().to_string()))
         .take(5)
