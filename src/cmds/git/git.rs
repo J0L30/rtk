@@ -218,16 +218,21 @@ fn run_show(
         return Ok(());
     }
 
-    // Get raw output for tracking
-    let mut raw_cmd = git_cmd(global_args);
-    raw_cmd.arg("show");
-    for arg in args {
-        raw_cmd.arg(arg);
-    }
-    let raw_output = raw_cmd
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-        .unwrap_or_default();
+    // Get raw output for tracking (non-fatal: if this fails, use empty string).
+    let raw_output = {
+        let mut raw_cmd = git_cmd(global_args);
+        raw_cmd.arg("show");
+        for arg in args {
+            raw_cmd.arg(arg);
+        }
+        match raw_cmd.output() {
+            Ok(o) => String::from_utf8_lossy(&o.stdout).to_string(),
+            Err(e) => {
+                eprintln!("rtk: warning: failed to get raw output for tracking: {}", e);
+                String::new()
+            }
+        }
+    };
 
     // Step 1: one-line commit summary
     let mut summary_cmd = git_cmd(global_args);
@@ -787,12 +792,18 @@ fn run_status(args: &[String], verbose: u8, global_args: &[String]) -> Result<()
     }
 
     // Default RTK compact mode (no args provided)
-    // Get raw git status for tracking
-    let raw_output = git_cmd(global_args)
-        .args(["status"])
-        .output()
-        .map(|o| String::from_utf8_lossy(&o.stdout).to_string())
-        .unwrap_or_default();
+    // Get raw git status for tracking (non-fatal: if this fails, use empty string).
+    let raw_output = {
+        let mut raw_cmd = git_cmd(global_args);
+        raw_cmd.args(["status"]);
+        match raw_cmd.output() {
+            Ok(o) => String::from_utf8_lossy(&o.stdout).to_string(),
+            Err(e) => {
+                eprintln!("rtk: warning: failed to get raw output for tracking: {}", e);
+                String::new()
+            }
+        }
+    };
 
     let output = git_cmd(global_args)
         .args(["status", "--porcelain", "-b"])
@@ -1422,10 +1433,9 @@ fn run_stash(
 
             timer.track("git stash show", "rtk git stash show", &raw, &filtered);
         }
-        Some("pop") | Some("apply") | Some("drop") | Some("push") => {
-            let sub = subcommand.unwrap();
+        Some(sub) if sub == "pop" || sub == "apply" || sub == "drop" || sub == "push" => {
             let mut cmd = git_cmd(global_args);
-            cmd.args(["stash", sub]);
+            cmd.arg("stash").arg(sub);
             for arg in args {
                 cmd.arg(arg);
             }
