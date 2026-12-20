@@ -84,11 +84,7 @@ pub fn format_text(report: &DiscoverReport, limit: usize, verbose: bool) -> Stri
     out.push_str(&format!(
         "Already using RTK: {} commands ({}%)\n",
         report.already_rtk,
-        if report.total_commands > 0 {
-            report.already_rtk * 100 / report.total_commands
-        } else {
-            0
-        }
+        report.already_rtk.checked_mul(100).and_then(|v| v.checked_div(report.total_commands)).unwrap_or(0)
     ));
 
     if report.supported.is_empty() && report.unsupported.is_empty() {
