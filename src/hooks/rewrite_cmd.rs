@@ -70,4 +70,26 @@ mod tests {
             Some("rtk git status".into())
         );
     }
+
+    #[test]
+    fn test_rewrite_jq_to_json() {
+        assert_eq!(
+            registry::rewrite_command("jq '.foo' file.json", &[]),
+            Some("rtk json '.foo' file.json".into())
+        );
+    }
+
+    #[test]
+    fn test_rewrite_less_to_read() {
+        assert_eq!(
+            registry::rewrite_command("less README.md", &[]),
+            Some("rtk read README.md".into())
+        );
+    }
+
+    #[test]
+    fn test_rewrite_unsupported_command_none() {
+        assert!(registry::rewrite_command("htop", &[]).is_none());
+        assert!(registry::rewrite_command("vim file.txt", &[]).is_none());
+    }
 }
