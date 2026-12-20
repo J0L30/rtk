@@ -220,7 +220,7 @@ pub fn run(
         .collect();
 
     // Sort by count descending
-    unsupported.sort_by(|a, b| b.count.cmp(&a.count));
+    unsupported.sort_by_key(|a| std::cmp::Reverse(a.count));
 
     // Build RTK_DISABLED examples sorted by frequency (top 5)
     let rtk_disabled_examples: Vec<String> = {
