@@ -6,9 +6,41 @@
 //! - Command execution with error context
 
 use anyhow::{Context, Result};
+use lazy_static::lazy_static;
 use regex::Regex;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::Command;
+
+/// Split a command string into shell-like tokens, respecting single and double quotes.
+///
+/// e.g. `git log --format="%H %s"` → `["git", "log", "--format=%H %s"]`
+///
+/// This is used by command-execution modules (e.g. `summary`) to avoid invoking
+/// a shell through `sh -c` / `cmd /C`, which would expose a command-injection
+/// vector. Arguments are passed individually to `std::process::Command`.
+pub fn shell_split(input: &str) -> Vec<String> {
+    let mut tokens = Vec::new();
+    let mut current = String::new();
+    let mut in_single = false;
+    let mut in_double = false;
+
+    for c in input.chars() {
+        match c {
+            '\'' if !in_double => in_single = !in_single,
+            '"' if !in_single => in_double = !in_double,
+            ' ' | '\t' if !in_single && !in_double => {
+                if !current.is_empty() {
+                    tokens.push(std::mem::take(&mut current));
+                }
+            }
+            _ => current.push(c),
+        }
+    }
+    if !current.is_empty() {
+        tokens.push(current);
+    }
+    tokens
+}
 
 /// Truncates a string to `max_len` characters, appending `...` if needed.
 ///
@@ -34,6 +66,10 @@ pub fn truncate(s: &str, max_len: usize) -> String {
     }
 }
 
+lazy_static! {
+    static ref ANSI_RE: Regex = Regex::new(r"\x1b\[[0-9;]*[a-zA-Z]").unwrap();
+}
+
 /// Strip ANSI escape codes (colors, styles) from a string.
 ///
 /// # Arguments
@@ -46,39 +82,7 @@ pub fn truncate(s: &str, max_len: usize) -> String {
 /// assert_eq!(strip_ansi(colored), "Error");
 /// ```
 pub fn strip_ansi(text: &str) -> String {
-    lazy_static::lazy_static! {
-        static ref ANSI_RE: Regex = Regex::new(r"\x1b\[[0-9;]*[a-zA-Z]").unwrap();
-    }
     ANSI_RE.replace_all(text, "").to_string()
-}
-
-/// Executes a command and returns cleaned stdout/stderr.
-///
-/// # Arguments
-/// * `cmd` - Command to execute (e.g., "eslint")
-/// * `args` - Command arguments
-///
-/// # Returns
-/// `(stdout: String, stderr: String, exit_code: i32)`
-///
-/// # Examples
-/// ```no_run
-/// use rtk::utils::execute_command;
-/// let (stdout, stderr, code) = execute_command("echo", &["test"]).unwrap();
-/// assert_eq!(code, 0);
-/// ```
-#[allow(dead_code)]
-pub fn execute_command(cmd: &str, args: &[&str]) -> Result<(String, String, i32)> {
-    let output = resolved_command(cmd)
-        .args(args)
-        .output()
-        .context(format!("Failed to execute {}", cmd))?;
-
-    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
-    let exit_code = output.status.code().unwrap_or(-1);
-
-    Ok((stdout, stderr, exit_code))
 }
 
 /// Formats a token count with K/M suffixes for readability.
@@ -368,6 +372,49 @@ pub fn tool_exists(name: &str) -> bool {
     which::which(name).is_ok()
 }
 
+/// Validate that a user-supplied file path does not escape the current working directory.
+///
+/// Canonicalizes both the current directory and the target path, then checks
+/// that the target is contained within the current directory tree. This prevents
+/// path-traversal attacks (e.g. `../../../etc/passwd`).
+///
+/// Returns the canonicalized path if valid, or an error if:
+/// - The current directory cannot be canonicalized
+/// - The target path cannot be canonicalized (file does not exist or is inaccessible)
+/// - The target path is not within the current directory
+///
+/// # Security
+///
+/// This is a defense-in-depth check. It does not prevent reading files that are
+/// legitimately within the project tree, but blocks attempts to read files outside it.
+pub fn validate_file_path(file: &Path) -> Result<PathBuf> {
+    let cwd = std::env::current_dir().context("Failed to get current directory")?;
+    let cwd_canonical = cwd
+        .canonicalize()
+        .with_context(|| format!("Failed to canonicalize cwd: {}", cwd.display()))?;
+
+    let canonical = file
+        .canonicalize()
+        .with_context(|| format!("Failed to canonicalize file path: {}", file.display()))?;
+
+    // Strip trailing separator for prefix comparison
+    let cwd_str = cwd_canonical.to_string_lossy();
+    let target_str = canonical.to_string_lossy();
+
+    if target_str.starts_with(&*cwd_str) {
+        // Must be exactly cwd or within cwd (followed by path separator)
+        if target_str.len() == cwd_str.len() || target_str.as_bytes()[cwd_str.len()] == b'/' {
+            return Ok(canonical);
+        }
+    }
+
+    anyhow::bail!(
+        "Path traversal detected: '{}' resolves to '{}' which is outside the current directory",
+        file.display(),
+        canonical.display()
+    );
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -419,21 +466,6 @@ mod tests {
     fn test_strip_ansi_complex() {
         let input = "\x1b[32mGreen\x1b[0m normal \x1b[31mRed\x1b[0m";
         assert_eq!(strip_ansi(input), "Green normal Red");
-    }
-
-    #[test]
-    fn test_execute_command_success() {
-        let result = execute_command("echo", &["test"]);
-        assert!(result.is_ok());
-        let (stdout, _, code) = result.unwrap();
-        assert_eq!(code, 0);
-        assert!(stdout.contains("test"));
-    }
-
-    #[test]
-    fn test_execute_command_failure() {
-        let result = execute_command("nonexistent_command_xyz_12345", &[]);
-        assert!(result.is_err());
     }
 
     #[test]
