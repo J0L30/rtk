@@ -9,6 +9,7 @@ use std::path::Path;
 pub fn run(
     file: &Path,
     level: FilterLevel,
+    language: Option<&str>,
     max_lines: Option<usize>,
     tail_lines: Option<usize>,
     line_numbers: bool,
@@ -24,12 +25,29 @@ pub fn run(
     let content = fs::read_to_string(file)
         .with_context(|| format!("Failed to read file: {}", file.display()))?;
 
-    // Detect language from extension
-    let lang = file
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(Language::from_extension)
-        .unwrap_or(Language::Unknown);
+    // Detect language from extension, with optional manual override
+    let lang = language
+        .and_then(|l| match l.to_lowercase().as_str() {
+            "rust" | "rs" => Some(Language::Rust),
+            "python" | "py" => Some(Language::Python),
+            "javascript" | "js" => Some(Language::JavaScript),
+            "typescript" | "ts" => Some(Language::TypeScript),
+            "go" => Some(Language::Go),
+            "c" => Some(Language::C),
+            "cpp" | "c++" => Some(Language::Cpp),
+            "java" => Some(Language::Java),
+            "ruby" | "rb" => Some(Language::Ruby),
+            "shell" | "sh" | "bash" => Some(Language::Shell),
+            "json" | "yaml" | "toml" | "xml" | "md" | "markdown" | "txt" | "data"
+            | "sql" | "csv" => Some(Language::Data),
+            _ => None,
+        })
+        .unwrap_or_else(|| {
+            file.extension()
+                .and_then(|e| e.to_str())
+                .map(Language::from_extension)
+                .unwrap_or(Language::Unknown)
+        });
 
     if verbose > 1 {
         eprintln!("Detected language: {:?}", lang);
@@ -82,6 +100,7 @@ pub fn run(
 
 pub fn run_stdin(
     level: FilterLevel,
+    language: Option<&str>,
     max_lines: Option<usize>,
     tail_lines: Option<usize>,
     line_numbers: bool,
@@ -102,8 +121,24 @@ pub fn run_stdin(
         .read_to_string(&mut content)
         .context("Failed to read from stdin")?;
 
-    // No file extension, so use Unknown language
-    let lang = Language::Unknown;
+    // Language from override, else Unknown (stdin has no extension)
+    let lang = language
+        .and_then(|l| match l.to_lowercase().as_str() {
+            "rust" | "rs" => Some(Language::Rust),
+            "python" | "py" => Some(Language::Python),
+            "javascript" | "js" => Some(Language::JavaScript),
+            "typescript" | "ts" => Some(Language::TypeScript),
+            "go" => Some(Language::Go),
+            "c" => Some(Language::C),
+            "cpp" | "c++" => Some(Language::Cpp),
+            "java" => Some(Language::Java),
+            "ruby" | "rb" => Some(Language::Ruby),
+            "shell" | "sh" | "bash" => Some(Language::Shell),
+            "json" | "yaml" | "toml" | "xml" | "md" | "markdown" | "txt" | "data"
+            | "sql" | "csv" => Some(Language::Data),
+            _ => None,
+        })
+        .unwrap_or(Language::Unknown);
 
     if verbose > 1 {
         eprintln!("Language: {:?} (stdin has no extension)", lang);
@@ -194,7 +229,7 @@ fn main() {{
         )?;
 
         // Just verify it doesn't panic
-        run(file.path(), FilterLevel::Minimal, None, None, false, 0)?;
+        run(file.path(), FilterLevel::Minimal, None, None, None, false, 0)?;
         Ok(())
     }
 

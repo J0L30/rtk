@@ -89,6 +89,9 @@ enum Commands {
         /// Filter: none (default, full content), minimal, aggressive
         #[arg(short, long, default_value = "none")]
         level: core::filter::FilterLevel,
+        /// Override auto-detected language (e.g. rust, python, javascript)
+        #[arg(long)]
+        language: Option<String>,
         /// Max lines
         #[arg(short, long, conflicts_with = "tail_lines")]
         max_lines: Option<usize>,
@@ -1271,16 +1274,18 @@ fn main() -> Result<()> {
         Commands::Read {
             file,
             level,
+            language,
             max_lines,
             tail_lines,
             line_numbers,
         } => {
             if file == Path::new("-") {
-                read::run_stdin(level, max_lines, tail_lines, line_numbers, cli.verbose)?;
+                read::run_stdin(level, language.as_deref(), max_lines, tail_lines, line_numbers, cli.verbose)?;
             } else {
                 read::run(
                     &file,
                     level,
+                    language.as_deref(),
                     max_lines,
                     tail_lines,
                     line_numbers,
