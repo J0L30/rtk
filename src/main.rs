@@ -9,7 +9,7 @@ mod parser;
 // Re-export command modules for routing
 use cmds::cloud::{aws_cmd, container, curl_cmd, psql_cmd, wget_cmd};
 use cmds::dotnet::{binlog, dotnet_cmd, dotnet_format_report, dotnet_trx};
-use cmds::git::{diff_cmd, gh_cmd, git, gt_cmd};
+use cmds::git::{diff_cmd, gh_cmd, git_cmd, gt_cmd};
 use cmds::go::{go_cmd, golangci_cmd};
 use cmds::js::{
     lint_cmd, next_cmd, npm_cmd, playwright_cmd, pnpm_cmd, prettier_cmd, prisma_cmd, tsc_cmd,
@@ -1341,8 +1341,8 @@ fn main() -> Result<()> {
 
             match command {
                 GitCommands::Diff { args } => {
-                    git::run(
-                        git::GitCommand::Diff,
+                    git_cmd::run(
+                        git_cmd::GitCommand::Diff,
                         &args,
                         None,
                         cli.verbose,
@@ -1350,11 +1350,11 @@ fn main() -> Result<()> {
                     )?;
                 }
                 GitCommands::Log { args } => {
-                    git::run(git::GitCommand::Log, &args, None, cli.verbose, &global_args)?;
+                    git_cmd::run(git_cmd::GitCommand::Log, &args, None, cli.verbose, &global_args)?;
                 }
                 GitCommands::Status { args } => {
-                    git::run(
-                        git::GitCommand::Status,
+                    git_cmd::run(
+                        git_cmd::GitCommand::Status,
                         &args,
                         None,
                         cli.verbose,
@@ -1362,8 +1362,8 @@ fn main() -> Result<()> {
                     )?;
                 }
                 GitCommands::Show { args } => {
-                    git::run(
-                        git::GitCommand::Show,
+                    git_cmd::run(
+                        git_cmd::GitCommand::Show,
                         &args,
                         None,
                         cli.verbose,
@@ -1371,11 +1371,11 @@ fn main() -> Result<()> {
                     )?;
                 }
                 GitCommands::Add { args } => {
-                    git::run(git::GitCommand::Add, &args, None, cli.verbose, &global_args)?;
+                    git_cmd::run(git_cmd::GitCommand::Add, &args, None, cli.verbose, &global_args)?;
                 }
                 GitCommands::Commit { args } => {
-                    git::run(
-                        git::GitCommand::Commit,
+                    git_cmd::run(
+                        git_cmd::GitCommand::Commit,
                         &args,
                         None,
                         cli.verbose,
@@ -1383,8 +1383,8 @@ fn main() -> Result<()> {
                     )?;
                 }
                 GitCommands::Push { args } => {
-                    git::run(
-                        git::GitCommand::Push,
+                    git_cmd::run(
+                        git_cmd::GitCommand::Push,
                         &args,
                         None,
                         cli.verbose,
@@ -1392,8 +1392,8 @@ fn main() -> Result<()> {
                     )?;
                 }
                 GitCommands::Pull { args } => {
-                    git::run(
-                        git::GitCommand::Pull,
+                    git_cmd::run(
+                        git_cmd::GitCommand::Pull,
                         &args,
                         None,
                         cli.verbose,
@@ -1401,8 +1401,8 @@ fn main() -> Result<()> {
                     )?;
                 }
                 GitCommands::Branch { args } => {
-                    git::run(
-                        git::GitCommand::Branch,
+                    git_cmd::run(
+                        git_cmd::GitCommand::Branch,
                         &args,
                         None,
                         cli.verbose,
@@ -1410,8 +1410,8 @@ fn main() -> Result<()> {
                     )?;
                 }
                 GitCommands::Fetch { args } => {
-                    git::run(
-                        git::GitCommand::Fetch,
+                    git_cmd::run(
+                        git_cmd::GitCommand::Fetch,
                         &args,
                         None,
                         cli.verbose,
@@ -1419,8 +1419,8 @@ fn main() -> Result<()> {
                     )?;
                 }
                 GitCommands::Stash { subcommand, args } => {
-                    git::run(
-                        git::GitCommand::Stash { subcommand },
+                    git_cmd::run(
+                        git_cmd::GitCommand::Stash { subcommand },
                         &args,
                         None,
                         cli.verbose,
@@ -1428,8 +1428,8 @@ fn main() -> Result<()> {
                     )?;
                 }
                 GitCommands::Worktree { args } => {
-                    git::run(
-                        git::GitCommand::Worktree,
+                    git_cmd::run(
+                        git_cmd::GitCommand::Worktree,
                         &args,
                         None,
                         cli.verbose,
@@ -1437,7 +1437,7 @@ fn main() -> Result<()> {
                     )?;
                 }
                 GitCommands::Other(args) => {
-                    git::run_passthrough(&args, &global_args, cli.verbose)?;
+                    git_cmd::run_passthrough(&args, &global_args, cli.verbose)?;
                 }
             }
         }

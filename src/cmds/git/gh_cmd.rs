@@ -5,7 +5,7 @@
 
 use crate::core::tracking;
 use crate::core::utils::{ok_confirmation, resolved_command, truncate};
-use crate::git;
+use super::git_cmd;
 use anyhow::{Context, Result};
 use lazy_static::lazy_static;
 use regex::Regex;
@@ -1168,7 +1168,7 @@ fn pr_diff(args: &[String], _verbose: u8) -> Result<()> {
         print!("{}", msg);
         msg.to_string()
     } else {
-        let compacted = git::compact_diff(&raw, 500);
+        let compacted = git_cmd::compact_diff(&raw, 500);
         println!("{}", compacted);
         compacted
     };
