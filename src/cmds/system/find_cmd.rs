@@ -597,4 +597,32 @@ mod tests {
         // We can't easily capture stdout in unit tests, but at least
         // verify it runs without error. The smoke tests verify content.
     }
+
+    // --- long-flag (--name/--iname/--type/--maxdepth) support ---
+
+    #[test]
+    fn parse_native_find_long_name() {
+        let parsed = parse_find_args(&args(&[".", "--name", "*.rs"])).unwrap();
+        assert_eq!(parsed.pattern, "*.rs");
+        assert_eq!(parsed.path, ".");
+    }
+
+    #[test]
+    fn parse_native_find_long_iname() {
+        let parsed = parse_find_args(&args(&[".", "--iname", "Cargo.TOML"])).unwrap();
+        assert_eq!(parsed.pattern, "Cargo.TOML");
+        assert!(parsed.case_insensitive);
+    }
+
+    #[test]
+    fn parse_native_find_long_type() {
+        let parsed = parse_find_args(&args(&[".", "--type", "d"])).unwrap();
+        assert_eq!(parsed.file_type, "d");
+    }
+
+    #[test]
+    fn parse_native_find_long_maxdepth() {
+        let parsed = parse_find_args(&args(&[".", "--maxdepth", "2"])).unwrap();
+        assert_eq!(parsed.max_depth, Some(2));
+    }
 }
