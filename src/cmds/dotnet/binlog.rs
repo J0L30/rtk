@@ -1017,10 +1017,8 @@ pub fn parse_restore_issues_from_text(text: &str) -> (Vec<BinlogIssue>, Vec<Binl
                     errors.push(issue);
                 }
             }
-            Some(kind) if kind == "warning" => {
-                if seen_warnings.insert(key) {
-                    warnings.push(issue);
-                }
+            Some(kind) if kind == "warning" && seen_warnings.insert(key) => {
+                warnings.push(issue);
             }
             _ => {}
         }
