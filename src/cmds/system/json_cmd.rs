@@ -1,6 +1,7 @@
 //! Inspects JSON structure without showing values, saving tokens on large payloads.
 
 use crate::core::tracking;
+use crate::core::utils::validate_file_path;
 use anyhow::{bail, Context, Result};
 use serde_json::Value;
 use std::fs;
@@ -38,14 +39,16 @@ fn validate_json_extension(file: &Path) -> Result<()> {
 /// Show JSON (compact with values, or schema-only with --schema)
 pub fn run(file: &Path, max_depth: usize, schema_only: bool, verbose: u8) -> Result<()> {
     validate_json_extension(file)?;
+    // Security: validate that the file path does not escape the current directory
+    let canonical_file = validate_file_path(file)?;
     let timer = tracking::TimedExecution::start();
 
     if verbose > 0 {
-        eprintln!("Analyzing JSON: {}", file.display());
+        eprintln!("Analyzing JSON: {}", canonical_file.display());
     }
 
-    let content = fs::read_to_string(file)
-        .with_context(|| format!("Failed to read file: {}", file.display()))?;
+    let content = fs::read_to_string(&canonical_file)
+        .with_context(|| format!("Failed to read file: {}", canonical_file.display()))?;
 
     let output = if schema_only {
         filter_json_string(&content, max_depth)?
