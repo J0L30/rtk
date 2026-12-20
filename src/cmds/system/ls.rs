@@ -39,7 +39,10 @@ pub fn run(args: &[String], verbose: u8) -> Result<()> {
     // Separate flags from paths
     let show_all = args
         .iter()
-        .any(|a| (a.starts_with('-') && !a.starts_with("--") && a.contains('a')) || a == "--all");
+        .any(|a| {
+            let is_short = a.starts_with('-') && !a.starts_with("--");
+            (is_short && (a.contains('a') || a.contains('A'))) || a == "--all" || a == "--almost-all"
+        });
 
     let flags: Vec<&str> = args
         .iter()
