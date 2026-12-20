@@ -89,6 +89,7 @@ pub const PATTERNS: &[&str] = &[
     r"^uv\s+(sync|pip\s+install)\b",
     r"^yamllint\b",
     r"^wc(\s|$)",
+    r"^jq(\s|$)",
 ];
 
 pub const RULES: &[RtkRule] = &[
@@ -659,6 +660,14 @@ pub const RULES: &[RtkRule] = &[
         rewrite_prefixes: &["wc"],
         category: "Files",
         savings_pct: 60.0,
+        subcmd_savings: &[],
+        subcmd_status: &[],
+    },
+    RtkRule {
+        rtk_cmd: "rtk json",
+        rewrite_prefixes: &["jq"],
+        category: "Files",
+        savings_pct: 70.0,
         subcmd_savings: &[],
         subcmd_status: &[],
     },
