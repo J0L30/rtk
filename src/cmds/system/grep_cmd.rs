@@ -81,7 +81,9 @@ pub fn run(
     let mut by_file: HashMap<String, Vec<(usize, String)>> = HashMap::new();
     let mut total = 0;
 
-    // Compile context regex once (instead of per-line in clean_line)
+    // Compile context regex once (instead of per-line in clean_line).
+    // NOTE: pattern is user-provided and dynamic, so Regex::new() must run here
+    // rather than in lazy_static!. regex::escape() prevents ReDoS via user input.
     let context_re = if context_only {
         Regex::new(&format!("(?i).{{0,20}}{}.*", regex::escape(pattern))).ok()
     } else {
