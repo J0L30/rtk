@@ -21,7 +21,7 @@ pub const PATTERNS: &[&str] = &[
     r"^pnpm\s+(list|ls|outdated|install)",
     r"^npm\s+(run|exec)",
     r"^npx\s+",
-    r"^(cat|head|tail)\s+",
+    r"^(cat|head|tail|less)\s+",
     r"^(rg|grep)\s+",
     r"^ls(\s|$)",
     r"^find\s+",
@@ -148,7 +148,7 @@ pub const RULES: &[RtkRule] = &[
     },
     RtkRule {
         rtk_cmd: "rtk read",
-        rewrite_prefixes: &["cat", "head", "tail"],
+        rewrite_prefixes: &["cat", "head", "tail", "less"],
         category: "Files",
         savings_pct: 60.0,
         subcmd_savings: &[],
