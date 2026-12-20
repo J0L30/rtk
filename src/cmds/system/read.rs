@@ -2,6 +2,7 @@
 
 use crate::core::filter::{self, FilterLevel, Language};
 use crate::core::tracking;
+use crate::core::utils::validate_file_path;
 use anyhow::{Context, Result};
 use std::fs;
 use std::path::Path;
@@ -20,9 +21,12 @@ pub fn run(
         eprintln!("Reading: {} (filter: {})", file.display(), level);
     }
 
+    // Security: validate that the file path does not escape the current directory
+    let canonical_file = validate_file_path(file)?;
+
     // Read file content
-    let content = fs::read_to_string(file)
-        .with_context(|| format!("Failed to read file: {}", file.display()))?;
+    let content = fs::read_to_string(&canonical_file)
+        .with_context(|| format!("Failed to read file: {}", canonical_file.display()))?;
 
     // Detect language from extension
     let lang = file
@@ -184,7 +188,8 @@ mod tests {
 
     #[test]
     fn test_read_rust_file() -> Result<()> {
-        let mut file = NamedTempFile::with_suffix(".rs")?;
+        // Create temp file in current directory so validate_file_path accepts it
+        let mut file = NamedTempFile::new_in(".")?;
         writeln!(
             file,
             r#"// Comment
