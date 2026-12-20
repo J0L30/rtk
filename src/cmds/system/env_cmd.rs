@@ -217,3 +217,67 @@ fn is_interesting_var(key: &str) -> bool {
     let patterns = ["HOME", "USER", "LANG", "LC_", "TZ", "PWD", "OLDPWD"];
     patterns.iter().any(|p| key.to_uppercase().starts_with(p))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_get_sensitive_patterns_non_empty() {
+        let patterns = get_sensitive_patterns();
+        assert!(!patterns.is_empty());
+        assert!(patterns.contains("secret"));
+        assert!(patterns.contains("token"));
+        assert!(patterns.contains("api_key"));
+    }
+
+    #[test]
+    fn test_mask_value_short() {
+        assert_eq!(mask_value("ab"), "****");
+        assert_eq!(mask_value("abc"), "****");
+    }
+
+    #[test]
+    fn test_mask_value_long() {
+        assert_eq!(mask_value("abcdefghij"), "ab****ij");
+        assert_eq!(mask_value("1234567890"), "12****90");
+    }
+
+    #[test]
+    fn test_is_lang_var() {
+        assert!(is_lang_var("CARGO_HOME"));
+        assert!(is_lang_var("NODE_ENV"));
+        assert!(is_lang_var("GOPATH"));
+        assert!(!is_lang_var("PATH"));
+        assert!(!is_lang_var("HOME"));
+    }
+
+    #[test]
+    fn test_is_cloud_var() {
+        assert!(is_cloud_var("AWS_REGION"));
+        assert!(is_cloud_var("GOOGLE_CLOUD_PROJECT"));
+        assert!(is_cloud_var("KUBERNETES_SERVICE_HOST"));
+        assert!(!is_cloud_var("PATH"));
+    }
+
+    #[test]
+    fn test_is_tool_var() {
+        assert!(is_tool_var("EDITOR"));
+        assert!(is_tool_var("GIT_AUTHOR_NAME"));
+        assert!(is_tool_var("HOMEBREW_PREFIX"));
+        assert!(!is_tool_var("PATH"));
+    }
+
+    #[test]
+    fn test_is_interesting_var() {
+        assert!(is_interesting_var("HOME"));
+        assert!(is_interesting_var("USER"));
+        assert!(is_interesting_var("LC_ALL"));
+        assert!(!is_interesting_var("PATH"));
+    }
+
+    #[test]
+    fn test_mask_value_exact_four() {
+        assert_eq!(mask_value("abcd"), "****");
+    }
+}
