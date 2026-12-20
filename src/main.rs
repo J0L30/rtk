@@ -2228,7 +2228,8 @@ fn main() -> Result<()> {
 fn is_operational_command(cmd: &Commands) -> bool {
     matches!(
         cmd,
-        Commands::Ls { .. }
+        Commands::Aws { .. }
+            | Commands::Ls { .. }
             | Commands::Tree { .. }
             | Commands::Read { .. }
             | Commands::Smart { .. }
@@ -2246,15 +2247,19 @@ fn is_operational_command(cmd: &Commands) -> bool {
             | Commands::Dotnet { .. }
             | Commands::Docker { .. }
             | Commands::Kubectl { .. }
+            | Commands::Psql { .. }
             | Commands::Summary { .. }
             | Commands::Grep { .. }
             | Commands::Wget { .. }
             | Commands::Vitest { .. }
+            | Commands::Wc { .. }
+            | Commands::Format { .. }
             | Commands::Prisma { .. }
             | Commands::Tsc { .. }
             | Commands::Next { .. }
             | Commands::Lint { .. }
             | Commands::Prettier { .. }
+            | Commands::Mypy { .. }
             | Commands::Playwright { .. }
             | Commands::Cargo { .. }
             | Commands::Npm { .. }
@@ -2598,5 +2603,216 @@ mod tests {
                 _ => panic!("expected Rewrite command"),
             }
         }
+    }
+
+    // SECURITY: is_operational_command whitelist coverage test.
+    // Every command variant that executes user-provided arguments must be listed
+    // in is_operational_command(). If you add a new operational variant to Commands,
+    // add it here AND to is_operational_command(). Meta commands (gain, config, etc.)
+    // are intentionally excluded because they don't execute user commands.
+    #[test]
+    fn test_is_operational_command_covers_operational_variants() {
+        use crate::core::filter::FilterLevel;
+
+        // These variants execute user commands → must return true
+        assert!(is_operational_command(&Commands::Ls { args: vec![] }));
+        assert!(is_operational_command(&Commands::Tree { args: vec![] }));
+        assert!(is_operational_command(&Commands::Read {
+            file: PathBuf::from("-"),
+            level: FilterLevel::None,
+            max_lines: None,
+            tail_lines: None,
+            line_numbers: false,
+        }));
+        assert!(is_operational_command(&Commands::Smart {
+            file: PathBuf::from("-"),
+            model: "heuristic".to_string(),
+            force_download: false,
+        }));
+        assert!(is_operational_command(&Commands::Git {
+            directory: vec![],
+            config_override: vec![],
+            git_dir: None,
+            work_tree: None,
+            no_pager: false,
+            no_optional_locks: false,
+            bare: false,
+            literal_pathspecs: false,
+            command: GitCommands::Status { args: vec![] },
+        }));
+        assert!(is_operational_command(&Commands::Gh {
+            subcommand: "pr".to_string(),
+            args: vec![],
+        }));
+        assert!(is_operational_command(&Commands::Aws {
+            subcommand: "sts".to_string(),
+            args: vec![],
+        }));
+        assert!(is_operational_command(&Commands::Psql { args: vec![] }));
+        assert!(is_operational_command(&Commands::Pnpm {
+            command: PnpmCommands::List {
+                depth: 0,
+                args: vec![]
+            },
+        }));
+        assert!(is_operational_command(&Commands::Err {
+            command: vec!["echo".to_string()],
+        }));
+        assert!(is_operational_command(&Commands::Test {
+            command: vec!["cargo".to_string()],
+        }));
+        assert!(is_operational_command(&Commands::Json {
+            file: PathBuf::from("-"),
+            depth: 5,
+            schema: false,
+        }));
+        assert!(is_operational_command(&Commands::Deps {
+            path: PathBuf::from("."),
+        }));
+        assert!(is_operational_command(&Commands::Env {
+            filter: None,
+            show_all: false,
+        }));
+        assert!(is_operational_command(&Commands::Find { args: vec![] }));
+        assert!(is_operational_command(&Commands::Diff {
+            file1: PathBuf::from("a"),
+            file2: Some(PathBuf::from("b")),
+        }));
+        assert!(is_operational_command(&Commands::Log { file: None }));
+        assert!(is_operational_command(&Commands::Dotnet {
+            command: DotnetCommands::Build { args: vec![] },
+        }));
+        assert!(is_operational_command(&Commands::Docker {
+            command: DockerCommands::Ps,
+        }));
+        assert!(is_operational_command(&Commands::Kubectl {
+            command: KubectlCommands::Pods {
+                namespace: None,
+                all: false,
+            },
+        }));
+        assert!(is_operational_command(&Commands::Summary {
+            command: vec!["echo".to_string()],
+        }));
+        assert!(is_operational_command(&Commands::Grep {
+            pattern: "test".to_string(),
+            path: ".".to_string(),
+            max_len: 80,
+            max: 200,
+            context_only: false,
+            file_type: None,
+            line_numbers: false,
+            extra_args: vec![],
+        }));
+        assert!(is_operational_command(&Commands::Wget {
+            url: "https://example.com".to_string(),
+            output: None,
+            args: vec![],
+        }));
+        assert!(is_operational_command(&Commands::Wc { args: vec![] }));
+        assert!(is_operational_command(&Commands::Vitest {
+            command: VitestCommands::Run { args: vec![] },
+        }));
+        assert!(is_operational_command(&Commands::Prisma {
+            command: PrismaCommands::Generate { args: vec![] },
+        }));
+        assert!(is_operational_command(&Commands::Tsc { args: vec![] }));
+        assert!(is_operational_command(&Commands::Next { args: vec![] }));
+        assert!(is_operational_command(&Commands::Lint { args: vec![] }));
+        assert!(is_operational_command(&Commands::Prettier { args: vec![] }));
+        assert!(is_operational_command(&Commands::Format { args: vec![] }));
+        assert!(is_operational_command(&Commands::Playwright {
+            args: vec![]
+        }));
+        assert!(is_operational_command(&Commands::Cargo {
+            command: CargoCommands::Build { args: vec![] },
+        }));
+        assert!(is_operational_command(&Commands::Npm { args: vec![] }));
+        assert!(is_operational_command(&Commands::Npx {
+            args: vec!["tsc".to_string()]
+        }));
+        assert!(is_operational_command(&Commands::Curl { args: vec![] }));
+        assert!(is_operational_command(&Commands::Ruff { args: vec![] }));
+        assert!(is_operational_command(&Commands::Pytest { args: vec![] }));
+        assert!(is_operational_command(&Commands::Mypy { args: vec![] }));
+        assert!(is_operational_command(&Commands::Rake { args: vec![] }));
+        assert!(is_operational_command(&Commands::Rubocop { args: vec![] }));
+        assert!(is_operational_command(&Commands::Rspec { args: vec![] }));
+        assert!(is_operational_command(&Commands::Pip { args: vec![] }));
+        assert!(is_operational_command(&Commands::Go {
+            command: GoCommands::Test { args: vec![] },
+        }));
+        assert!(is_operational_command(&Commands::GolangciLint {
+            args: vec![]
+        }));
+        assert!(is_operational_command(&Commands::Gt {
+            command: GtCommands::Log { args: vec![] },
+        }));
+
+        // Meta commands → must return false (not integrity-checked)
+        assert!(!is_operational_command(&Commands::Gain {
+            project: false,
+            graph: false,
+            history: false,
+            quota: false,
+            tier: "20x".to_string(),
+            daily: false,
+            weekly: false,
+            monthly: false,
+            all: false,
+            format: "text".to_string(),
+            failures: false,
+        }));
+        assert!(!is_operational_command(&Commands::Config { create: false }));
+        assert!(!is_operational_command(&Commands::Proxy { args: vec![] }));
+        assert!(!is_operational_command(&Commands::Trust { list: false }));
+        assert!(!is_operational_command(&Commands::Untrust));
+        assert!(!is_operational_command(&Commands::Verify {
+            filter: None,
+            require_all: false,
+        }));
+        assert!(!is_operational_command(&Commands::HookAudit { since: 7 }));
+        assert!(!is_operational_command(&Commands::Rewrite { args: vec![] }));
+        assert!(!is_operational_command(&Commands::Init {
+            global: false,
+            opencode: false,
+            gemini: false,
+            agent: None,
+            show: false,
+            claude_md: false,
+            hook_only: false,
+            auto_patch: false,
+            no_patch: false,
+            uninstall: false,
+            codex: false,
+            copilot: false,
+        }));
+        assert!(!is_operational_command(&Commands::Hook {
+            command: HookCommands::Gemini,
+        }));
+        assert!(!is_operational_command(&Commands::Discover {
+            project: None,
+            limit: 15,
+            all: false,
+            since: 30,
+            format: "text".to_string(),
+        }));
+        assert!(!is_operational_command(&Commands::Session {}));
+        assert!(!is_operational_command(&Commands::Learn {
+            project: None,
+            all: false,
+            since: 30,
+            format: "text".to_string(),
+            write_rules: false,
+            min_confidence: 0.6,
+            min_occurrences: 1,
+        }));
+        assert!(!is_operational_command(&Commands::CcEconomics {
+            daily: false,
+            weekly: false,
+            monthly: false,
+            all: false,
+            format: "text".to_string(),
+        }));
     }
 }
