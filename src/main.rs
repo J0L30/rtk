@@ -226,6 +226,9 @@ enum Commands {
         /// Show all (include sensitive)
         #[arg(long)]
         show_all: bool,
+        /// Show only the count of matching variables
+        #[arg(long)]
+        count: bool,
     },
 
     /// Find files with compact tree output (accepts native find flags like -name, -type)
@@ -1513,8 +1516,8 @@ fn main() -> Result<()> {
             deps::run(&path, cli.verbose)?;
         }
 
-        Commands::Env { filter, show_all } => {
-            env_cmd::run(filter.as_deref(), show_all, cli.verbose)?;
+        Commands::Env { filter, show_all, count } => {
+            env_cmd::run(filter.as_deref(), show_all, count, cli.verbose)?;
         }
 
         Commands::Find { args } => {

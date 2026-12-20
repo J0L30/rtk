@@ -6,7 +6,7 @@ use std::collections::HashSet;
 use std::env;
 
 /// Show filtered environment variables (hide sensitive data)
-pub fn run(filter: Option<&str>, show_all: bool, verbose: u8) -> Result<()> {
+pub fn run(filter: Option<&str>, show_all: bool, count: bool, verbose: u8) -> Result<()> {
     let timer = tracking::TimedExecution::start();
 
     if verbose > 0 {
@@ -16,6 +16,19 @@ pub fn run(filter: Option<&str>, show_all: bool, verbose: u8) -> Result<()> {
     let sensitive_patterns = get_sensitive_patterns();
     let mut vars: Vec<(String, String)> = env::vars().collect();
     vars.sort_by(|a, b| a.0.cmp(&b.0));
+
+    if count {
+        let total = vars.len();
+        let mut matching = total;
+        if let Some(f) = filter {
+            matching = vars.iter().filter(|(k, _)| k.to_lowercase().contains(&f.to_lowercase())).count();
+        }
+        println!("{}", matching);
+        let raw: String = vars.iter().map(|(k, v)| format!("{}={}\n", k, v)).collect();
+        let rtk = format!("{} vars", matching);
+        timer.track("env", "rtk env --count", &raw, &rtk);
+        return Ok(());
+    }
 
     // Interesting categories
     let mut path_vars = Vec::new();
