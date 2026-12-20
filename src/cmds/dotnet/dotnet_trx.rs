@@ -264,11 +264,9 @@ fn parse_trx_content(content: &str) -> Option<TestSummary> {
                         message_buf.clear();
                     }
                 }
-                b"StackTrace" => {
-                    if in_failed_result && in_error_info {
-                        capture_field = Some(CaptureField::StackTrace);
-                        stack_buf.clear();
-                    }
+                b"StackTrace" if in_failed_result && in_error_info => {
+                    capture_field = Some(CaptureField::StackTrace);
+                    stack_buf.clear();
                 }
                 _ => {}
             },
