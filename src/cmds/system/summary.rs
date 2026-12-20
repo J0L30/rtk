@@ -1,8 +1,9 @@
 //! Runs a command and produces a heuristic summary of its output.
 
 use crate::core::tracking;
-use crate::core::utils::truncate;
+use crate::core::utils::{shell_split, truncate};
 use anyhow::{Context, Result};
+use lazy_static::lazy_static;
 use regex::Regex;
 use std::process::{Command, Stdio};
 
@@ -14,20 +15,23 @@ pub fn run(command: &str, verbose: u8) -> Result<()> {
         eprintln!("Running and summarizing: {}", command);
     }
 
-    let output = if cfg!(target_os = "windows") {
-        Command::new("cmd")
-            .args(["/C", command])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output()
-    } else {
-        Command::new("sh")
-            .args(["-c", command])
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .output()
+    // Split the command string into executable + args, avoiding shell execution
+    // (sh -c / cmd /C) which would expose a command-injection vector.
+    let tokens = shell_split(command);
+    if tokens.is_empty() {
+        anyhow::bail!("summary requires a command to execute");
     }
-    .context("Failed to execute command")?;
+    let (cmd_name, cmd_args) = tokens
+        .split_first()
+        .map(|(n, a)| (n.clone(), a.to_vec()))
+        .expect("tokens is non-empty due to bail above");
+
+    let output = Command::new(&cmd_name)
+        .args(&cmd_args)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .output()
+        .with_context(|| format!("Failed to execute command: {}", cmd_name))?;
 
     let stdout = String::from_utf8_lossy(&output.stdout);
     let stderr = String::from_utf8_lossy(&output.stderr);
@@ -292,9 +296,14 @@ fn summarize_generic(output: &str, result: &mut Vec<String>) {
     }
 }
 
+lazy_static! {
+    static ref NUMBER_WORD_RE: Regex = Regex::new(r"(\d+)\s*(\w+)").unwrap();
+}
+
 fn extract_number(text: &str, after: &str) -> Option<usize> {
-    let re = Regex::new(&format!(r"(\d+)\s*{}", after)).ok()?;
-    re.captures(text)
-        .and_then(|c| c.get(1))
-        .and_then(|m| m.as_str().parse().ok())
+    NUMBER_WORD_RE.captures(text).and_then(|caps| {
+        caps.get(2)
+            .filter(|m| m.as_str() == after)
+            .and_then(|_| caps.get(1).and_then(|m| m.as_str().parse().ok()))
+    })
 }
