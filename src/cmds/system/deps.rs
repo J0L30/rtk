@@ -64,6 +64,14 @@ pub fn run(path: &Path, verbose: u8) -> Result<()> {
         rtk.push_str(&summarize_gomod_str(&gomod_path)?);
     }
 
+    let gemfile_path = dir.join("Gemfile");
+    if gemfile_path.exists() {
+        found = true;
+        raw.push_str(&fs::read_to_string(&gemfile_path).unwrap_or_default());
+        rtk.push_str("Ruby (Gemfile):\n");
+        rtk.push_str(&summarize_gemfile_str(&gemfile_path)?);
+    }
+
     if !found {
         rtk.push_str(&format!("No dependency files found in {}", dir.display()));
     }
@@ -264,6 +272,37 @@ fn summarize_gomod_str(path: &Path) -> Result<String> {
         }
         if deps.len() > 10 {
             out.push_str(&format!("    ... +{} more\n", deps.len() - 10));
+        }
+    }
+    Ok(out)
+}
+
+fn summarize_gemfile_str(path: &Path) -> Result<String> {
+    let content = fs::read_to_string(path)?;
+    let mut deps = Vec::new();
+    let mut out = String::new();
+
+    let gem_re = Regex::new(r#"^\s*gem\s+["']([^"']+)["']"#).unwrap();
+
+    for line in content.lines() {
+        if line.trim_start().starts_with('#') {
+            continue;
+        }
+        if let Some(caps) = gem_re.captures(line) {
+            let name = caps.get(1).map(|m| m.as_str()).unwrap_or("");
+            if !name.is_empty() {
+                deps.push(name.to_string());
+            }
+        }
+    }
+
+    if !deps.is_empty() {
+        out.push_str(&format!("  Dependencies ({}):\n", deps.len()));
+        for d in deps.iter().take(15) {
+            out.push_str(&format!("    {}\n", d));
+        }
+        if deps.len() > 15 {
+            out.push_str(&format!("    ... +{} more\n", deps.len() - 15));
         }
     }
     Ok(out)
