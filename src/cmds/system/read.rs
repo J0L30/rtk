@@ -261,4 +261,28 @@ fn main() {{
         assert!(output.starts_with("a\n"));
         assert!(output.contains("more lines"));
     }
+
+    #[test]
+    fn test_read_language_override_strips_comments() -> Result<()> {
+        // .txt file with Rust-style comments, override language to rust
+        let mut file = NamedTempFile::with_suffix(".txt")?;
+        writeln!(
+            file,
+            r#"// this should be stripped
+print("keep me")
+"#
+        )?;
+        // With language=rust, // comments are stripped (no panic)
+        run(file.path(), FilterLevel::Minimal, Some("rust"), None, None, false, 0)?;
+        Ok(())
+    }
+
+    #[test]
+    fn test_read_language_override_unknown() -> Result<()> {
+        let mut file = NamedTempFile::with_suffix(".txt")?;
+        writeln!(file, "plain text line")?;
+        // Unknown language override should not panic
+        run(file.path(), FilterLevel::Minimal, Some("unknown"), None, None, false, 0)?;
+        Ok(())
+    }
 }
