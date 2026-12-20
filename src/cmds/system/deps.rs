@@ -307,3 +307,52 @@ fn summarize_gemfile_str(path: &Path) -> Result<String> {
     }
     Ok(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_summarize_gemfile_basic() -> Result<()> {
+        let content = r#"source "https://rubygems.org"
+gem "rails", "~> 7.0"
+gem "rake"
+gem "rspec", "~> 3.0"
+# this is a comment
+gem "puma"
+"#;
+        std::fs::write("/tmp/kilo2/test_gemfile_Gemfile", content)?;
+        let path = Path::new("/tmp/kilo2/test_gemfile_Gemfile");
+        let result = summarize_gemfile_str(path)?;
+        assert!(result.contains("Dependencies (4)"));
+        assert!(result.contains("rails"));
+        assert!(result.contains("rake"));
+        assert!(result.contains("rspec"));
+        assert!(result.contains("puma"));
+        Ok(())
+    }
+
+    #[test]
+    fn test_summarize_gemfile_ignores_comments() -> Result<()> {
+        let content = r#"
+# gem "commented-out"
+gem "active_record"
+"#;
+        std::fs::write("/tmp/kilo2/test_gemfile2_Gemfile", content)?;
+        let path = Path::new("/tmp/kilo2/test_gemfile2_Gemfile");
+        let result = summarize_gemfile_str(path)?;
+        assert!(result.contains("active_record"));
+        assert!(!result.contains("commented-out"));
+        Ok(())
+    }
+
+    #[test]
+    fn test_summarize_gemfile_empty() -> Result<()> {
+        let content = "# only a comment\n";
+        std::fs::write("/tmp/kilo2/test_gemfile3_Gemfile", content)?;
+        let path = Path::new("/tmp/kilo2/test_gemfile3_Gemfile");
+        let result = summarize_gemfile_str(path)?;
+        assert!(!result.contains("Dependencies"));
+        Ok(())
+    }
+}
