@@ -689,10 +689,8 @@ pub fn parse_build_from_text(text: &str) -> BuildSummary {
                     summary.errors.push(issue);
                 }
             }
-            Some("warning") => {
-                if seen_warnings.insert(key) {
-                    summary.warnings.push(issue);
-                }
+            Some("warning") if seen_warnings.insert(key) => {
+                summary.warnings.push(issue);
             }
             _ => {}
         }
