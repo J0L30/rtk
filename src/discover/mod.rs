@@ -208,7 +208,7 @@ pub fn run(
         .collect();
 
     // Sort by estimated savings descending
-    supported.sort_by(|a, b| b.estimated_savings_tokens.cmp(&a.estimated_savings_tokens));
+    supported.sort_by_key(|a| std::cmp::Reverse(a.estimated_savings_tokens));
 
     let mut unsupported: Vec<UnsupportedEntry> = unsupported_map
         .into_iter()
